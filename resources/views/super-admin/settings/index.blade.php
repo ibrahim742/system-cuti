@@ -49,6 +49,11 @@
     ];
 
     $activeSection = old('section', session('active_section', ''));
+
+    $pwaIcons = [];
+    if (file_exists(public_path('icons/icon-192.png'))) $pwaIcons[] = 'icon-192.png';
+    if (file_exists(public_path('icons/icon-512.png'))) $pwaIcons[] = 'icon-512.png';
+    $pwaIconLabel = count($pwaIcons) ? implode(', ', $pwaIcons) : 'Belum ada file dipilih';
 @endphp
 
 {{-- GRID MENU IKON --}}
@@ -63,7 +68,7 @@
         </div>
         <div>
             <p class="text-sm font-semibold text-slate-800">Umum & Login</p>
-            <p class="text-xs text-slate-500 mt-0.5">Nama app, favicon, teks login</p>
+            <p class="text-xs text-slate-500 mt-0.5">Nama app, logo, PWA, teks login</p>
         </div>
     </button>
 
@@ -105,7 +110,7 @@
         </div>
         <div>
             <p class="text-sm font-semibold text-slate-800">Backup Database</p>
-            <p class="text-xs text-slate-500 mt-0.5">Export & import SQLite</p>
+            <p class="text-xs text-slate-500 mt-0.5">Export & import database (.sql)</p>
         </div>
     </button>
 </div>
@@ -115,7 +120,7 @@
     <div class="flex items-center justify-between border-b border-slate-200 pb-4 mb-5">
         <div>
             <h2 class="text-base font-semibold text-slate-800">Umum & Halaman Login</h2>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Identitas aplikasi, favicon, dan teks halaman login</p>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Identitas aplikasi, logo, ikon PWA, dan teks halaman login</p>
         </div>
         <button type="button" onclick="closeAllPanels()" class="text-xs font-medium text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 transition">
             Tutup
@@ -125,6 +130,8 @@
     <form action="{{ route('super-admin.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-5">
         @csrf
         <input type="hidden" name="section" value="umum">
+        <input type="hidden" name="login_branding_title" value="{{ \App\Models\Setting::get('login_branding_title') ?: 'Sistem Pengajuan Cuti' }}">
+        <input type="hidden" name="login_branding_desc" value="{{ \App\Models\Setting::get('login_branding_desc') ?: 'Kelola pengajuan dan persetujuan cuti karyawan dengan mudah.' }}">
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -135,49 +142,64 @@
             </div>
 
             {{-- Favicon --}}
-<div>
-    <label class="block text-sm font-medium text-slate-700 mb-1">Favicon (PNG/ICO/JPG, maks 512 KB)</label>
-    <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
-        <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
-            Pilih File
-        </span>
-        <span id="favicon_label" class="text-sm text-slate-600 truncate">
-            {{ \App\Models\Setting::get('favicon') ? basename(\App\Models\Setting::get('favicon')) : 'Belum ada file dipilih' }}
-        </span>
-        <input type="file" name="favicon" accept=".png,.ico,.jpg,.jpeg" class="hidden"
-               onchange="document.getElementById('favicon_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
-    </label>
-</div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Favicon (PNG/ICO/JPG, maks 512 KB)</label>
+                <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
+                    <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
+                        Pilih File
+                    </span>
+                    <span id="favicon_label" class="text-sm text-slate-600 truncate">
+                        {{ \App\Models\Setting::get('favicon') ? basename(\App\Models\Setting::get('favicon')) : 'Belum ada file dipilih' }}
+                    </span>
+                    <input type="file" name="favicon" accept=".png,.ico,.jpg,.jpeg" class="hidden"
+                           onchange="document.getElementById('favicon_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
+                </label>
+            </div>
 
-{{-- Logo Halaman Login --}}
-<div>
-    <label class="block text-sm font-medium text-slate-700 mb-1">Logo Halaman Login (PNG/JPG/WEBP, maks 2 MB)</label>
-    <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
-        <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
-            Pilih File
-        </span>
-        <span id="login_logo_label" class="text-sm text-slate-600 truncate">
-            {{ \App\Models\Setting::get('login_logo') ? basename(\App\Models\Setting::get('login_logo')) : 'Belum ada file dipilih' }}
-        </span>
-        <input type="file" name="login_logo" accept="image/png,image/jpeg,image/webp" class="hidden"
-               onchange="document.getElementById('login_logo_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
-    </label>
-</div>
+            {{-- Logo Halaman Login --}}
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Logo Halaman Login (PNG/JPG/WEBP, maks 2 MB)</label>
+                <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
+                    <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
+                        Pilih File
+                    </span>
+                    <span id="login_logo_label" class="text-sm text-slate-600 truncate">
+                        {{ \App\Models\Setting::get('login_logo') ? basename(\App\Models\Setting::get('login_logo')) : 'Belum ada file dipilih' }}
+                    </span>
+                    <input type="file" name="login_logo" accept="image/png,image/jpeg,image/webp" class="hidden"
+                           onchange="document.getElementById('login_logo_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
+                </label>
+            </div>
 
-{{-- Ikon PWA (HP & Desktop) --}}
-<div>
-    <label class="block text-sm font-medium text-slate-700 mb-1">Ikon Aplikasi PWA (Wajib PNG persegi, disarankan 512×512 px)</label>
-    <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
-        <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
-            Pilih File
-        </span>
-        <span id="pwa_icon_label" class="text-sm text-slate-600 truncate">
-            {{ file_exists(public_path('icons/icon-192.png')) ? 'icon-192.png' : 'Belum ada file dipilih' }}
-        </span>
-        <input type="file" name="pwa_icon" accept="image/png" class="hidden"
-               onchange="document.getElementById('pwa_icon_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
-    </label>
-</div>
+            {{-- Ikon PWA 192x192 --}}
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Ikon PWA 192×192 px (PNG)</label>
+                <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
+                    <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
+                        Pilih File
+                    </span>
+                    <span id="pwa_icon_192_label" class="text-sm text-slate-600 truncate">
+                        {{ file_exists(public_path('icons/icon-192.png')) ? 'icon-192.png' : 'Belum ada file dipilih' }}
+                    </span>
+                    <input type="file" name="pwa_icon_192" accept="image/png" class="hidden"
+                        onchange="document.getElementById('pwa_icon_192_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
+                </label>
+            </div>
+
+            {{-- Ikon PWA 512x512 --}}
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Ikon PWA 512×512 px (PNG)</label>
+                <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
+                    <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
+                        Pilih File
+                    </span>
+                    <span id="pwa_icon_512_label" class="text-sm text-slate-600 truncate">
+                        {{ file_exists(public_path('icons/icon-512.png')) ? 'icon-512.png' : 'Belum ada file dipilih' }}
+                    </span>
+                    <input type="file" name="pwa_icon_512" accept="image/png" class="hidden"
+                        onchange="document.getElementById('pwa_icon_512_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
+                </label>
+            </div>
 
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Judul Login</label>
@@ -192,25 +214,11 @@
                        value="{{ old('login_subtitle', \App\Models\Setting::get('login_subtitle') ?: 'Silakan masuk ke akun Anda') }}"
                        class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-800 focus:ring-2 focus:ring-blue-500">
             </div>
-
-            <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">Judul Branding Login</label>
-                <input type="text" name="login_branding_title" required
-                       value="{{ old('login_branding_title', \App\Models\Setting::get('login_branding_title') ?: 'Sistem Pengajuan Cuti') }}"
-                       class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-800 focus:ring-2 focus:ring-blue-500">
-            </div>
-
-            <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">Deskripsi Branding Login</label>
-                <input type="text" name="login_branding_desc" required
-                       value="{{ old('login_branding_desc', \App\Models\Setting::get('login_branding_desc') ?: 'Kelola pengajuan dan persetujuan cuti karyawan dengan mudah.') }}"
-                       class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-800 focus:ring-2 focus:ring-blue-500">
-            </div>
         </div>
 
         <div class="flex justify-end pt-2">
             <button type="submit" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg shadow-sm transition">
-                Simpan Umum & Login
+                Simpan
             </button>
         </div>
     </form>
@@ -320,7 +328,7 @@
     <div class="flex items-center justify-between border-b border-slate-200 pb-4 mb-5">
         <div>
             <h2 class="text-base font-semibold text-slate-800">Backup & Restore Database</h2>
-            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Ekspor atau impor file database</p>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Ekspor atau impor file backup database (.sql)</p>
         </div>
         <button type="button" onclick="closeAllPanels()" class="text-xs font-medium text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 transition">
             Tutup
@@ -335,10 +343,10 @@
 
         <form action="{{ route('super-admin.settings.import-db') }}" method="POST" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
             @csrf
-            <input type="file" name="database_file" accept=".sqlite,.db" required
+            <input type="file" name="database_file" accept=".sql,.sqlite,.db" required
                    class="text-xs sm:text-sm text-slate-600 border border-slate-300 rounded-lg p-1.5">
             <button type="submit"
-                    onclick="return confirm('Yakin ingin mengimpor database baru? Database lama akan di-backup otomatis.')"
+                    onclick="return confirm('Yakin ingin mengimpor database baru? Data saat ini akan ditimpa.')"
                     class="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-sm font-medium rounded-lg transition">
                 Import Database
             </button>
