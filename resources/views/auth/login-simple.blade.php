@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    @php
+        $pwaVer = \App\Models\Setting::get('pwa_icon_version', 1);
+    @endphp
     @if(\App\Models\Setting::get('favicon'))
     <link rel="icon" type="image/png" href="{{ Storage::url(\App\Models\Setting::get('favicon')) }}">
     @endif
@@ -33,22 +36,21 @@
         }
     </style>
 
-    <link rel="manifest" href="{{ asset('manifest.json') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}?v={{ $pwaVer }}">
     <meta name="theme-color" content="#0E8A8F">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="apple-touch-icon" href="{{ asset('icons/icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/icon-192.png') }}?v={{ $pwaVer }}">
 </head>
 <body class="glow bg-navy-900 font-sans antialiased min-h-screen flex items-center justify-center p-4 text-slate-800">
 
     @php
-        $logo = \App\Models\Setting::get('logo');
+        $logo = \App\Models\Setting::get('login_logo') ?: \App\Models\Setting::get('logo');
         $appName = \App\Models\Setting::get('app_name') ?: 'Sistem Cuti';
     @endphp
 
     {{-- Latar: jaringan saraf --}}
     <canvas id="network" class="fixed inset-0 w-full h-full z-0" aria-hidden="true"></canvas>
-
 
     <script>
         if ('serviceWorker' in navigator) {
@@ -58,12 +60,13 @@
             });
         }
     </script>
+
     {{-- Card portrait --}}
     <main class="relative z-10 w-full max-w-sm bg-white rounded-2xl shadow-2xl shadow-black/40 px-8 py-10 sm:px-10">
 
         <div class="flex flex-col items-center text-center mb-8">
             @if($logo)
-                <img src="{{ Storage::url($logo) }}" alt="{{ $appName }}" class="h-14 w-auto mb-4">
+                <img src="{{ Storage::url($logo) }}" alt="{{ $appName }}" class="h-14 w-auto max-w-[180px] object-contain rounded-xl mb-4">
             @else
                 <div class="w-14 h-14 rounded-xl bg-navy-900 flex items-center justify-center mb-4">
                     <svg class="w-7 h-7 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

@@ -134,11 +134,50 @@
                        class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-800 focus:ring-2 focus:ring-blue-500">
             </div>
 
-            <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">Favicon (PNG/ICO/JPG, maks 512 KB)</label>
-                <input type="file" name="favicon" accept=".png,.ico,.jpg,.jpeg"
-                       class="w-full text-sm text-slate-600 border border-slate-300 rounded-lg p-1.5">
-            </div>
+            {{-- Favicon --}}
+<div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Favicon (PNG/ICO/JPG, maks 512 KB)</label>
+    <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
+        <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
+            Pilih File
+        </span>
+        <span id="favicon_label" class="text-sm text-slate-600 truncate">
+            {{ \App\Models\Setting::get('favicon') ? basename(\App\Models\Setting::get('favicon')) : 'Belum ada file dipilih' }}
+        </span>
+        <input type="file" name="favicon" accept=".png,.ico,.jpg,.jpeg" class="hidden"
+               onchange="document.getElementById('favicon_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
+    </label>
+</div>
+
+{{-- Logo Halaman Login --}}
+<div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Logo Halaman Login (PNG/JPG/WEBP, maks 2 MB)</label>
+    <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
+        <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
+            Pilih File
+        </span>
+        <span id="login_logo_label" class="text-sm text-slate-600 truncate">
+            {{ \App\Models\Setting::get('login_logo') ? basename(\App\Models\Setting::get('login_logo')) : 'Belum ada file dipilih' }}
+        </span>
+        <input type="file" name="login_logo" accept="image/png,image/jpeg,image/webp" class="hidden"
+               onchange="document.getElementById('login_logo_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
+    </label>
+</div>
+
+{{-- Ikon PWA (HP & Desktop) --}}
+<div>
+    <label class="block text-sm font-medium text-slate-700 mb-1">Ikon Aplikasi PWA (Wajib PNG persegi, disarankan 512×512 px)</label>
+    <label class="flex items-center gap-3 w-full border border-slate-300 rounded-lg p-1.5 cursor-pointer hover:border-slate-400 transition bg-white">
+        <span class="px-3 py-1.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 hover:bg-slate-200 transition">
+            Pilih File
+        </span>
+        <span id="pwa_icon_label" class="text-sm text-slate-600 truncate">
+            {{ file_exists(public_path('icons/icon-192.png')) ? 'icon-192.png' : 'Belum ada file dipilih' }}
+        </span>
+        <input type="file" name="pwa_icon" accept="image/png" class="hidden"
+               onchange="document.getElementById('pwa_icon_label').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
+    </label>
+</div>
 
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Judul Login</label>

@@ -29,6 +29,8 @@ class SettingController extends Controller
                 'login_branding_title' => 'required|string|max:200',
                 'login_branding_desc'  => 'required|string|max:300',
                 'favicon'              => 'nullable|image|mimes:png,ico,jpg,jpeg|max:512',
+                'login_logo'           => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+                'pwa_icon'             => 'nullable|image|mimes:png|max:2048',
             ]);
 
             if ($request->hasFile('favicon')) {
@@ -40,6 +42,31 @@ class SettingController extends Controller
                 Setting::set('favicon', $path);
             }
 
+            if ($request->hasFile('login_logo')) {
+                $old = Setting::get('login_logo');
+                if ($old && Storage::disk('public')->exists($old)) {
+                    Storage::disk('public')->delete($old);
+                }
+                $path = $request->file('login_logo')->store('branding', 'public');
+                Setting::set('login_logo', $path);
+            }
+
+            $version = Setting::get('pwa_icon_version', '1');
+
+            if ($request->hasFile('pwa_icon')) {
+                $iconsDir = public_path('icons');
+                if (!is_dir($iconsDir)) {
+                    mkdir($iconsDir, 0755, true);
+                }
+
+                $tmpPath = $request->file('pwa_icon')->getRealPath();
+                $this->resizePng($tmpPath, $iconsDir . '/icon-192.png', 192, 192);
+                $this->resizePng($tmpPath, $iconsDir . '/icon-512.png', 512, 512);
+
+                $version = (string) time();
+                Setting::set('pwa_icon_version', $version);
+            }
+
             foreach ([
                 'app_name',
                 'login_title',
@@ -49,6 +76,9 @@ class SettingController extends Controller
             ] as $key) {
                 Setting::set($key, $validated[$key] ?? null);
             }
+
+            // Sinkronkan nama aplikasi & versi ikon ke public/manifest.json
+            $this->syncManifest($validated['app_name'] ?? 'Sistem Cuti', $version);
 
             return back()
                 ->with('success', 'Pengaturan Umum & Login berhasil disimpan.')
@@ -276,6 +306,41 @@ class SettingController extends Controller
         return back()->withErrors(['msg' => 'Koneksi database tidak didukung untuk import.']);
     }
 
+    /** Helper: sinkronisasi public/manifest.json */
+    private function syncManifest(string $appName, string $version): void
+    {
+        $manifestPath = public_path('manifest.json');
+        $manifest = file_exists($manifestPath)
+            ? (json_decode(file_get_contents($manifestPath), true) ?: [])
+            : [];
+
+        $manifest['name'] = $appName;
+        $manifest['short_name'] = $appName;
+        $manifest['start_url'] = $manifest['start_url'] ?? '/';
+        $manifest['display'] = $manifest['display'] ?? 'standalone';
+        $manifest['background_color'] = $manifest['background_color'] ?? '#0A1628';
+        $manifest['theme_color'] = $manifest['theme_color'] ?? '#0E8A8F';
+        $manifest['icons'] = [
+            [
+                'src'     => '/icons/icon-192.png?v=' . $version,
+                'sizes'   => '192x192',
+                'type'    => 'image/png',
+                'purpose' => 'any',
+            ],
+            [
+                'src'     => '/icons/icon-512.png?v=' . $version,
+                'sizes'   => '512x512',
+                'type'    => 'image/png',
+                'purpose' => 'any',
+            ],
+        ];
+
+        file_put_contents(
+            $manifestPath,
+            json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
+        );
+    }
+
     /** Helper: update key di .env */
     private function updateEnv(array $data): void
     {
@@ -296,5 +361,32 @@ class SettingController extends Controller
         }
 
         file_put_contents($envPath, $content);
+    }
+
+    /** Helper: resize PNG untuk ikon PWA (fallback copy jika GD tidak aktif) */
+    private function resizePng(string $sourcePath, string $destPath, int $width, int $height): void
+    {
+        if (!function_exists('imagecreatefrompng')) {
+            copy($sourcePath, $destPath);
+            return;
+        }
+
+        $src = @imagecreatefrompng($sourcePath);
+        if (!$src) {
+            copy($sourcePath, $destPath);
+            return;
+        }
+
+        $dst = imagecreatetruecolor($width, $height);
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+        $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+        imagefilledrectangle($dst, 0, 0, $width, $height, $transparent);
+
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $width, $height, imagesx($src), imagesy($src));
+        imagepng($dst, $destPath);
+
+        imagedestroy($src);
+        imagedestroy($dst);
     }
 }

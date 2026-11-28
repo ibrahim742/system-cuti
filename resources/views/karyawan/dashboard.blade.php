@@ -16,6 +16,8 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="manifest" href="{{ asset('manifest.json') }}?v={{ \App\Models\Setting::get('pwa_icon_version', 1) }}">
+    <link rel="apple-touch-icon" href="{{ asset('icons/icon-192.png') }}?v={{ \App\Models\Setting::get('pwa_icon_version', 1) }}">
     <style>
         body { font-family: 'Inter', system-ui, sans-serif; }
         .custom-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
