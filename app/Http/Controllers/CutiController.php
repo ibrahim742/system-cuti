@@ -218,13 +218,14 @@ class CutiController extends Controller
         $sisaSetelahPengajuan = $user->sisa_cuti_tahunan;
 
         $pesan = "📋 Pengajuan cuti baru\n"
-            . "Nama: {$user->name}\n"
-            . "Tanggal: {$validated['tanggal_mulai']} s/d {$validated['tanggal_selesai']}\n"
-            . "Durasi: {$durasi} hari\n"
-            . "Status: Menunggu persetujuan\n\n"
-            . "📊 Informasi Cuti:\n"
-            . "- Total cuti bulan ini: {$totalHariSetelahPengajuan} hari (Maks 3)\n"
-            . "- Sisa cuti tahunan: {$sisaSetelahPengajuan} hari\n";
+                "Nama: {$user->name}\n"
+                "Tanggal: {$validated['tanggal_mulai']} s/d {$validated['tanggal_selesai']}\n"
+                "Durasi: {$durasi} hari\n"
+                "Alasan: " . ($cuti->alasan ?: '-') . "\n"
+                "Status: Menunggu persetujuan\n\n"
+                "📊 Informasi Cuti:\n"
+                "- Total cuti bulan ini: {$totalHariSetelahPengajuan} hari\n"
+                "- Sisa cuti tahunan: {$sisaSetelahPengajuan} hari\n";
 
         // Logika Peringatan Berdasarkan Total Hari
         $statusPeringatan = '';

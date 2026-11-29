@@ -26,11 +26,12 @@ class SettingController extends Controller
                 'app_name'             => 'required|string|max:100',
                 'login_title'          => 'required|string|max:150',
                 'login_subtitle'       => 'required|string|max:200',
-                'login_branding_title' => 'required|string|max:200',
-                'login_branding_desc'  => 'required|string|max:300',
+                'login_branding_title' => 'nullable|string|max:200',
+                'login_branding_desc'  => 'nullable|string|max:300',
                 'favicon'              => 'nullable|image|mimes:png,ico,jpg,jpeg|max:512',
                 'login_logo'           => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
-                'pwa_icon'             => 'nullable|image|mimes:png|max:2048',
+                'pwa_icon_192'         => 'nullable|image|mimes:png|max:2048',
+                'pwa_icon_512'         => 'nullable|image|mimes:png|max:2048',
             ]);
 
             if ($request->hasFile('favicon')) {
@@ -52,17 +53,25 @@ class SettingController extends Controller
             }
 
             $version = Setting::get('pwa_icon_version', '1');
+            $iconsDir = public_path('icons');
 
-            if ($request->hasFile('pwa_icon')) {
-                $iconsDir = public_path('icons');
-                if (!is_dir($iconsDir)) {
-                    mkdir($iconsDir, 0755, true);
-                }
+            if (($request->hasFile('pwa_icon_192') || $request->hasFile('pwa_icon_512')) && !is_dir($iconsDir)) {
+                mkdir($iconsDir, 0755, true);
+            }
 
-                $tmpPath = $request->file('pwa_icon')->getRealPath();
-                $this->resizePng($tmpPath, $iconsDir . '/icon-192.png', 192, 192);
-                $this->resizePng($tmpPath, $iconsDir . '/icon-512.png', 512, 512);
+            $pwaUpdated = false;
 
+            if ($request->hasFile('pwa_icon_192')) {
+                $this->resizePng($request->file('pwa_icon_192')->getRealPath(), $iconsDir . '/icon-192.png', 192, 192);
+                $pwaUpdated = true;
+            }
+
+            if ($request->hasFile('pwa_icon_512')) {
+                $this->resizePng($request->file('pwa_icon_512')->getRealPath(), $iconsDir . '/icon-512.png', 512, 512);
+                $pwaUpdated = true;
+            }
+
+            if ($pwaUpdated) {
                 $version = (string) time();
                 Setting::set('pwa_icon_version', $version);
             }
@@ -74,7 +83,9 @@ class SettingController extends Controller
                 'login_branding_title',
                 'login_branding_desc',
             ] as $key) {
-                Setting::set($key, $validated[$key] ?? null);
+                if (array_key_exists($key, $validated)) {
+                    Setting::set($key, $validated[$key]);
+                }
             }
 
             // Sinkronkan nama aplikasi & versi ikon ke public/manifest.json
