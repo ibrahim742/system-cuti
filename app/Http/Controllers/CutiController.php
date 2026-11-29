@@ -226,9 +226,9 @@ class CutiController extends Controller
             . "Alasan: {$alasan}\n"
             . "Status: Menunggu persetujuan\n\n"
             . "📊 Informasi Cuti:\n"
-            . "- Total cuti bulan ini: {$totalHariSetelahPengajuan} hari (Maks 3)\n"
+            . "- Total cuti bulan ini: {$totalHariSetelahPengajuan} hari\n"
             . "- Sisa cuti tahunan: {$sisaSetelahPengajuan} hari\n";
-            
+
         // Logika Peringatan Berdasarkan Total Hari
         $statusPeringatan = '';
         if ($totalHariSetelahPengajuan > 3) {
