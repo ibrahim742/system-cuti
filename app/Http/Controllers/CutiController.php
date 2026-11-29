@@ -217,7 +217,7 @@ class CutiController extends Controller
         // --- SUSUN PESAN NOTIFIKASI WA ---
         $sisaSetelahPengajuan = $user->sisa_cuti_tahunan;
 
-        $alasan = $cuti->alasan ?: '-';
+        $alasan = $validated['alasan'] ?? $request->input('alasan') ?: '-';
 
         $pesan = "📋 Pengajuan cuti baru\n"
             . "Nama: {$user->name}\n"
@@ -226,9 +226,9 @@ class CutiController extends Controller
             . "Alasan: {$alasan}\n"
             . "Status: Menunggu persetujuan\n\n"
             . "📊 Informasi Cuti:\n"
-            . "- Total cuti bulan ini: {$totalHariSetelahPengajuan} hari\n"
+            . "- Total cuti bulan ini: {$totalHariSetelahPengajuan} hari (Maks 3)\n"
             . "- Sisa cuti tahunan: {$sisaSetelahPengajuan} hari\n";
-
+            
         // Logika Peringatan Berdasarkan Total Hari
         $statusPeringatan = '';
         if ($totalHariSetelahPengajuan > 3) {
