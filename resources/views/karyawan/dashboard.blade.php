@@ -28,19 +28,30 @@
 </head>
 <body class="bg-slate-50 min-h-screen flex flex-col">
 
+    @php
+        $loginLogo = \App\Models\Setting::get('login_logo');
+        $appName   = \App\Models\Setting::get('app_name') ?: 'Sistem Cuti';
+    @endphp
+
     {{-- Sidebar (Mobile & Desktop) --}}
-    <aside id="sidebar" class="fixed inset-y-0 left-0 w-64 bg-slate-900 text-white flex-col z-50 hidden lg:flex">
+    <aside id="sidebar" class="fixed inset-y-0 left-0 w-64 bg-slate-900 text-white flex flex-col z-50 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out">
         <div class="flex items-center justify-between px-6 h-16 border-b border-slate-800">
-            <div class="flex items-center gap-3">
-                <div class="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                    </svg>
-                </div>
-                <span class="font-semibold tracking-tight">{{ \App\Models\Setting::get('app_name', 'Sistem Cuti') }}</span>
-            </div>
+            <a href="{{ route('karyawan.dashboard') }}" class="flex items-center gap-3 min-w-0">
+                @if($loginLogo)
+                    <img src="{{ asset('storage/' . $loginLogo) }}"
+                         alt="{{ $appName }}"
+                         class="w-9 h-9 object-contain shrink-0">
+                @else
+                    <div class="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                    </div>
+                @endif
+                <span class="font-semibold tracking-tight truncate">{{ $appName }}</span>
+            </a>
             {{-- Tombol Close (Hanya di HP) --}}
-            <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white">
+            <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white shrink-0">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
             </button>
         </div>
@@ -84,14 +95,15 @@
     <div id="overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/50 z-40 hidden lg:hidden"></div>
 
     {{-- Main --}}
-    <div class="lg:pl-64 flex-1 flex flex-col min-h-screen">
+    <div id="mainWrapper" class="lg:pl-64 flex-1 flex flex-col min-h-screen transition-all duration-300 ease-in-out">
         <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30">
             <div class="flex items-center gap-3">
                 {{-- Tombol Hamburger (Hanya di HP) --}}
-                <button onclick="toggleSidebar()" class="lg:hidden text-slate-600 hover:text-slate-900 focus:outline-none">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-                    </svg>
+                <button onclick="toggleSidebar()" title="Sembunyikan / Tampilkan Sidebar"
+                    class="p-2 -ml-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
                 </button>
                 <div>
                     <h1 class="text-base sm:text-lg font-semibold text-slate-800">Dashboard Karyawan</h1>
@@ -478,16 +490,53 @@
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
             const overlay = document.getElementById('overlay');
-            if (sidebar.classList.contains('hidden')) {
-                sidebar.classList.remove('hidden');
-                sidebar.classList.add('flex');
-                overlay.classList.remove('hidden');
+            const mainWrapper = document.getElementById('mainWrapper');
+            const isDesktop = window.innerWidth >= 1024;
+
+            if (isDesktop) {
+                const isClosed = sidebar.classList.contains('lg:-translate-x-full');
+                if (isClosed) {
+                    sidebar.classList.remove('lg:-translate-x-full');
+                    sidebar.classList.add('lg:translate-x-0');
+                    mainWrapper.classList.add('lg:pl-64');
+                    localStorage.setItem('sidebarClosed', 'false');
+                } else {
+                    sidebar.classList.remove('lg:translate-x-0');
+                    sidebar.classList.add('lg:-translate-x-full');
+                    mainWrapper.classList.remove('lg:pl-64');
+                    localStorage.setItem('sidebarClosed', 'true');
+                }
             } else {
-                sidebar.classList.add('hidden');
-                sidebar.classList.remove('flex');
-                overlay.classList.add('hidden');
+                const isOpen = sidebar.classList.contains('translate-x-0');
+                if (isOpen) {
+                    sidebar.classList.remove('translate-x-0');
+                    sidebar.classList.add('-translate-x-full');
+                    overlay.classList.add('hidden');
+                } else {
+                    sidebar.classList.remove('-translate-x-full');
+                    sidebar.classList.add('translate-x-0');
+                    overlay.classList.remove('hidden');
+                }
             }
         }
+
+        // Pulihkan status sidebar di Desktop saat halaman di-refresh
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.innerWidth >= 1024 && localStorage.getItem('sidebarClosed') === 'true') {
+                const sidebar = document.getElementById('sidebar');
+                const mainWrapper = document.getElementById('mainWrapper');
+                sidebar.classList.remove('lg:translate-x-0');
+                sidebar.classList.add('lg:-translate-x-full');
+                mainWrapper.classList.remove('lg:pl-64');
+            }
+        });
+
+        // Tutup overlay otomatis jika layar diperbesar dari HP ke Desktop
+        window.addEventListener('resize', () => {
+            if (window.innerWidth >= 1024) {
+                document.getElementById('overlay')?.classList.add('hidden');
+            }
+        });
 
         function openCutiModal() {
             const modal = document.getElementById('cutiModal');
