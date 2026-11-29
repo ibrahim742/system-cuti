@@ -220,7 +220,7 @@ class CutiController extends Controller
         $alasan = $validated['alasan'] ?? $request->input('alasan') ?: '-';
         $waktu  = now()->format('d/m/Y H:i:s');
 
-        $pesan = "📋 Pengajuan cuti baru\n"
+        $pesan = "📋 PENGAJUAN CUTI BARU\n"
             . "Nama: {$user->name}\n"
             . "Tanggal: {$validated['tanggal_mulai']} s/d {$validated['tanggal_selesai']}\n"
             . "Durasi: {$durasi} hari\n"
@@ -343,7 +343,7 @@ class CutiController extends Controller
         $user = $cuti->user;
 
         // --- SUSUN PESAN NOTIFIKASI WA ---
-        $pesanApprove = "✅ Cuti disetujui\n"
+        $pesanApprove = "✅ CUTI DI SETUJUI\n"
             . "Nama: {$user->name}\n"
             . "Tanggal: {$cuti->tanggal_mulai->format('d/m/Y')} s/d {$cuti->tanggal_selesai->format('d/m/Y')}\n"
             . "Durasi: {$cuti->jumlah_hari} hari\n"
@@ -394,7 +394,7 @@ class CutiController extends Controller
         $cuti->update(['status' => 'rejected']);
 
         // --- SUSUN PESAN NOTIFIKASI WA ---
-        $pesanReject = "❌ Pengajuan cuti ditolak\n"
+        $pesanReject = "❌ PENGAJUAN CUTI DI TOLAK\n"
             . "Nama: {$user->name}\n"
             . "Tanggal: {$cuti->tanggal_mulai->format('d/m/Y')} s/d {$cuti->tanggal_selesai->format('d/m/Y')}\n"
             . "Durasi: {$cuti->jumlah_hari} hari\n"
