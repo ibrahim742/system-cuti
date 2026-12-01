@@ -42,12 +42,13 @@
 
         {{-- Area Tabel dengan Scroll Horizontal di HP --}}
         <div class="overflow-x-auto custom-scroll">
-            <table class="w-full text-xs sm:text-sm text-left min-w-[800px]">
+            <table class="w-full text-xs sm:text-sm text-left min-w-[900px]">
                 <thead class="bg-slate-50 text-slate-600 text-[10px] sm:text-xs uppercase tracking-wide">
                     <tr>
                         <th class="px-4 sm:px-6 py-3 font-semibold">Nama</th>
                         <th class="px-4 sm:px-6 py-3 font-semibold">Email</th>
                         <th class="px-4 sm:px-6 py-3 font-semibold">No. WA</th>
+                        <th class="px-4 sm:px-6 py-3 font-semibold">Site</th>
                         <th class="px-4 sm:px-6 py-3 font-semibold">Role</th>
                         <th class="px-4 sm:px-6 py-3 font-semibold">Sisa Cuti</th>
                         <th class="px-4 sm:px-6 py-3 font-semibold">Status</th>
@@ -67,6 +68,15 @@
                             </td>
                             <td class="px-4 sm:px-6 py-3 sm:py-4 text-slate-600">{{ $u->email }}</td>
                             <td class="px-4 sm:px-6 py-3 sm:py-4 text-slate-600 whitespace-nowrap">{{ $u->no_wa ?? '—' }}</td>
+                            <td class="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
+                                @if($u->site)
+                                    <span class="inline-flex px-2 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-medium bg-indigo-50 text-indigo-700">
+                                        {{ $u->site }}
+                                    </span>
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
+                            </td>
                             <td class="px-4 sm:px-6 py-3 sm:py-4 whitespace-nowrap">
                                 @if($u->role === 'super_admin')
                                     <span class="inline-flex px-2 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-medium bg-purple-50 text-purple-700">Super Admin</span>
@@ -105,7 +115,7 @@
                                     @else
                                         {{-- TOMBOL EDIT & HAPUS --}}
                                         <button type="button"
-                                                onclick="openEditModal({{ $u->id }}, '{{ addslashes($u->name) }}', '{{ $u->email }}', '{{ $u->no_wa ?? '' }}', '{{ $u->role }}', {{ $u->jatah_cuti_tahunan }}, {{ $u->sisa_cuti_tahunan }})"
+                                                onclick="openEditModal({{ $u->id }}, {{ \Illuminate\Support\Js::from($u->name) }}, {{ \Illuminate\Support\Js::from($u->email) }}, {{ \Illuminate\Support\Js::from($u->no_wa ?? '') }}, {{ \Illuminate\Support\Js::from($u->role) }}, {{ \Illuminate\Support\Js::from($u->site ?? '') }}, {{ $u->jatah_cuti_tahunan }}, {{ $u->sisa_cuti_tahunan }})"
                                                 class="inline-flex items-center gap-1 text-[10px] sm:text-xs font-medium text-blue-600 hover:text-blue-700 px-1.5 sm:px-2 py-1 rounded hover:bg-blue-50 transition">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
@@ -131,7 +141,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-6 py-10 text-center text-slate-400">Belum ada akun.</td>
+                            <td colspan="8" class="px-6 py-10 text-center text-slate-400">Belum ada akun.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -141,6 +151,13 @@
             <div class="px-4 sm:px-6 py-4 border-t border-slate-200">{{ $users->links() }}</div>
         @endif
     </div>
+
+    {{-- Datalist saran Site yang sudah ada --}}
+    <datalist id="siteOptions">
+        @foreach($sites as $s)
+            <option value="{{ $s }}"></option>
+        @endforeach
+    </datalist>
 
     {{-- ================= MODAL TAMBAH AKUN ================= --}}
     <div id="createModal" class="fixed inset-0 z-[999] hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
@@ -177,6 +194,13 @@
                     <input type="text" name="no_wa" value="{{ old('no_wa') }}" placeholder="6281234567890"
                            class="w-full px-3 py-2 sm:py-2.5 border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
                     <p class="text-[11px] sm:text-xs text-slate-500 mt-1">Format: 628xxx (tanpa + dan tanpa spasi)</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">Site / Area</label>
+                    <input type="text" name="site" list="siteOptions" value="{{ old('site') }}" placeholder="Contoh: Pindo 1"
+                           class="w-full px-3 py-2 sm:py-2.5 border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                    <p class="text-[11px] sm:text-xs text-slate-500 mt-1">Pilih site yang ada atau ketik nama site baru</p>
                 </div>
 
                 <div>
@@ -261,6 +285,13 @@
                 </div>
 
                 <div>
+                    <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">Site / Area</label>
+                    <input type="text" name="site" id="editSite" list="siteOptions" placeholder="Contoh: Pindo 1"
+                           class="w-full px-3 py-2 sm:py-2.5 border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                    <p class="text-[11px] sm:text-xs text-slate-500 mt-1">Pilih site yang ada atau ketik nama site baru</p>
+                </div>
+
+                <div>
                     <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-1.5">
                         Password Baru <span class="text-slate-400 font-normal">(kosongkan jika tidak diubah)</span>
                     </label>
@@ -324,7 +355,7 @@ function closeCreateModal() {
 }
 
 // ===== Modal Edit =====
-function openEditModal(id, name, email, noWa, role, jatah, sisa) {
+function openEditModal(id, name, email, noWa, role, site, jatah, sisa) {
     const modal = document.getElementById('editModal');
     const form = document.getElementById('editForm');
 
@@ -333,6 +364,7 @@ function openEditModal(id, name, email, noWa, role, jatah, sisa) {
     document.getElementById('editEmail').value = email;
     document.getElementById('editNoWa').value = noWa;
     document.getElementById('editRole').value = role;
+    document.getElementById('editSite').value = site;
     document.getElementById('editJatah').value = jatah;
     document.getElementById('editSisa').value = sisa;
 
@@ -347,15 +379,12 @@ function closeEditModal() {
     document.body.style.overflow = '';
 }
 
-// Klik backdrop untuk tutup
 document.getElementById('createModal')?.addEventListener('click', function(e) {
     if (e.target === this) closeCreateModal();
 });
 document.getElementById('editModal')?.addEventListener('click', function(e) {
     if (e.target === this) closeEditModal();
 });
-
-// Esc untuk tutup
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') { closeCreateModal(); closeEditModal(); }
 });

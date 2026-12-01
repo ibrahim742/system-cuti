@@ -5,9 +5,9 @@ namespace App\Http\Controllers;
 use App\Jobs\SendFonnteNotification;
 use App\Models\Cuti;
 use App\Models\Setting;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class CutiController extends Controller
 {
@@ -16,15 +16,12 @@ class CutiController extends Controller
     {
         $user = auth()->user();
 
-        // Filter bulan (default: bulan ini)
         $bulan = $request->input('bulan', now()->month);
         $tahun = $request->input('tahun', now()->year);
-
-        // Filter tanggal (opsional)
         $tanggal = $request->input('tanggal');
 
-        // HANYA TAMPILKAN RIWAYAT BULAN INI (Data lama otomatis hilang dari layar)
         $query = $user->cutis()
+            ->with('pengganti')
             ->whereMonth('tanggal_mulai', $bulan)
             ->whereYear('tanggal_mulai', $tahun);
 
@@ -34,14 +31,56 @@ class CutiController extends Controller
 
         $riwayat = $query->latest()->paginate(10)->withQueryString();
 
-        // Total cuti bulan ini (khusus untuk kartu statistik)
         $cutiBulanIni = $user->cutis()
             ->where('status', 'approved')
             ->whereMonth('tanggal_mulai', $bulan)
             ->whereYear('tanggal_mulai', $tahun)
             ->sum('jumlah_hari');
 
-        return view('karyawan.dashboard', compact('user', 'cutiBulanIni', 'riwayat', 'bulan', 'tahun', 'tanggal'));
+        // Daftar site unik untuk dropdown Ajukan Cuti
+        $sites = User::where('role', 'karyawan')
+            ->whereNotNull('site')
+            ->where('site', '!=', '')
+            ->distinct()
+            ->orderBy('site')
+            ->pluck('site');
+
+        // Permintaan cuti di mana user ini dipilih sebagai pengganti
+        $permintaanPengganti = Cuti::with('user')
+            ->where('pengganti_id', $user->id)
+            ->where('status', 'pending')
+            ->where('status_pengganti', 'pending')
+            ->latest()
+            ->get();
+
+        return view('karyawan.dashboard', compact(
+            'user',
+            'cutiBulanIni',
+            'riwayat',
+            'bulan',
+            'tahun',
+            'tanggal',
+            'sites',
+            'permintaanPengganti'
+        ));
+    }
+
+    /** API: Ambil daftar karyawan berdasarkan Site (kecuali diri sendiri) */
+    public function karyawanBySite(Request $request)
+    {
+        $site = $request->query('site');
+
+        if (!$site) {
+            return response()->json([]);
+        }
+
+        $karyawan = User::where('role', 'karyawan')
+            ->where('site', $site)
+            ->where('id', '!=', auth()->id())
+            ->orderBy('name')
+            ->get(['id', 'name', 'site']);
+
+        return response()->json($karyawan);
     }
 
     /** Dashboard Admin */
@@ -51,8 +90,7 @@ class CutiController extends Controller
         $tahun = $request->input('tahun', now()->year);
         $tanggal = $request->input('tanggal');
 
-        // Ambil data pending beserta TOTAL HARI cuti user tersebut di bulan yang diajukan
-        $pending = Cuti::with('user')->where('status', 'pending')->latest()->get()->map(function ($cuti) {
+        $pending = Cuti::with(['user', 'pengganti'])->where('status', 'pending')->latest()->get()->map(function ($cuti) {
             $totalHariBulanIni = Cuti::where('user_id', $cuti->user_id)
                 ->whereIn('status', ['pending', 'approved'])
                 ->whereMonth('tanggal_mulai', $cuti->tanggal_mulai->month)
@@ -63,20 +101,18 @@ class CutiController extends Controller
             return $cuti;
         });
 
-        // Filter untuk Total Cuti Disetujui Bulan Ini
         $cutiBulanIni = Cuti::where('status', 'approved')
             ->whereMonth('tanggal_mulai', $bulan)
             ->whereYear('tanggal_mulai', $tahun)
             ->sum('jumlah_hari');
 
-        $belumCuti = \App\Models\User::where('role', 'karyawan')
+        $belumCuti = User::where('role', 'karyawan')
             ->whereDoesntHave('cutis', function ($query) {
                 $query->where('status', 'approved');
             })
             ->get();
 
-        // Riwayat keseluruhan untuk filter
-        $queryRiwayat = Cuti::with('user')->where('status', 'approved');
+        $queryRiwayat = Cuti::with(['user', 'pengganti'])->where('status', 'approved');
 
         if ($tanggal) {
             $queryRiwayat->whereDate('tanggal_mulai', $tanggal);
@@ -103,29 +139,27 @@ class CutiController extends Controller
         $bulan = $request->input('bulan', now()->month);
         $tahun = $request->input('tahun', now()->year);
 
-        $totalUsers = \App\Models\User::count();
-        $totalKaryawan = \App\Models\User::where('role', 'karyawan')->count();
-        $totalAdmin = \App\Models\User::whereIn('role', ['admin', 'super_admin'])->count();
+        $totalUsers = User::count();
+        $totalKaryawan = User::where('role', 'karyawan')->count();
+        $totalAdmin = User::whereIn('role', ['admin', 'super_admin'])->count();
 
         $pending = Cuti::where('status', 'pending')->count();
         $approved = Cuti::where('status', 'approved')->count();
         $rejected = Cuti::where('status', 'rejected')->count();
 
-        // Filter Total Cuti Bulan Ini
         $cutiBulanIni = Cuti::where('status', 'approved')
             ->whereMonth('tanggal_mulai', $bulan)
             ->whereYear('tanggal_mulai', $tahun)
             ->sum('jumlah_hari');
 
-        $belumCutiCount = \App\Models\User::where('role', 'karyawan')
+        $belumCutiCount = User::where('role', 'karyawan')
             ->whereDoesntHave('cutis', function ($query) {
                 $query->where('status', 'approved');
             })
             ->count();
 
-        $cutiTerbaru = Cuti::with('user')->latest()->take(5)->get();
-        
-        // FITUR BARU: Ambil Data Arsip PDF
+        $cutiTerbaru = Cuti::with(['user', 'pengganti'])->latest()->take(5)->get();
+
         $arsipCuti = Cuti::with('user')
             ->whereNotNull('arsip_pdf')
             ->latest()
@@ -142,13 +176,13 @@ class CutiController extends Controller
             'cutiBulanIni',
             'belumCutiCount',
             'cutiTerbaru',
-            'arsipCuti', // Tambahan fitur PDF
+            'arsipCuti',
             'bulan',
             'tahun'
         ));
     }
 
-        /** Halaman Arsip Cuti Karyawan (Khusus Super Admin / Admin) */
+    /** Halaman Arsip Cuti Karyawan */
     public function arsipKaryawan(Request $request)
     {
         $bulan = $request->input('bulan', now()->month);
@@ -169,12 +203,38 @@ class CutiController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'tanggal_mulai'    => 'required|date|after_or_equal:today',
-            'tanggal_selesai'  => 'required|date|after_or_equal:tanggal_mulai',
-            'alasan'           => 'nullable|string|max:500',
+            'site'            => 'required|string|max:100',
+            'pengganti_id'    => 'required|exists:users,id|different:' . auth()->id(),
+            'tanggal_mulai'   => 'required|date|after_or_equal:today',
+            'tanggal_selesai' => 'required|date|after_or_equal:tanggal_mulai',
+            'alasan'          => 'nullable|string|max:500',
+        ], [
+            'site.required'         => 'Silakan pilih Site terlebih dahulu.',
+            'pengganti_id.required' => 'Silakan pilih Karyawan Pengganti.',
         ]);
 
         $user = auth()->user();
+
+        if ((int) $validated['pengganti_id'] === $user->id) {
+            return back()->withErrors(['msg' => 'Anda tidak bisa memilih diri sendiri sebagai pengganti.']);
+        }
+
+        // Validasi Bentrok Tanggal di Site yang Sama
+        $bentrok = Cuti::where('site', $validated['site'])
+            ->whereIn('status', ['pending', 'approved'])
+            ->where(function ($q) use ($validated) {
+                $q->where('tanggal_mulai', '<=', $validated['tanggal_selesai'])
+                  ->where('tanggal_selesai', '>=', $validated['tanggal_mulai']);
+            })
+            ->with('user')
+            ->first();
+
+        if ($bentrok) {
+            return back()->withErrors([
+                'msg' => "Cuti gagal diajukan karena di site {$validated['site']} sudah ada yang cuti ({$bentrok->user->name}) pada tanggal tersebut."
+            ]);
+        }
+
         $mulai = Carbon::parse($validated['tanggal_mulai']);
         $selesai = Carbon::parse($validated['tanggal_selesai']);
         $durasi = $mulai->diffInDays($selesai) + 1;
@@ -193,7 +253,7 @@ class CutiController extends Controller
             ]);
         }
 
-        // Hitung TOTAL HARI cuti (pending + approved) di BULAN yang sama
+        // Hitung TOTAL HARI cuti di bulan yang sama
         $totalHariBulanIni = Cuti::where('user_id', $user->id)
             ->whereIn('status', ['pending', 'approved'])
             ->whereMonth('tanggal_mulai', $mulai->month)
@@ -203,63 +263,75 @@ class CutiController extends Controller
         $totalHariSetelahPengajuan = $totalHariBulanIni + $durasi;
 
         // Simpan Pengajuan
-        Cuti::create([
-            'user_id'         => $user->id,
-            'tanggal_mulai'   => $validated['tanggal_mulai'],
-            'tanggal_selesai' => $validated['tanggal_selesai'],
-            'jumlah_hari'     => $durasi,
-            'alasan'          => $validated['alasan'] ?? null,
+        $cuti = Cuti::create([
+            'user_id'          => $user->id,
+            'site'             => $validated['site'],
+            'pengganti_id'     => $validated['pengganti_id'],
+            'status_pengganti' => 'pending',
+            'tanggal_mulai'    => $validated['tanggal_mulai'],
+            'tanggal_selesai'  => $validated['tanggal_selesai'],
+            'jumlah_hari'      => $durasi,
+            'alasan'           => $validated['alasan'] ?? null,
         ]);
 
         // POTONG KUOTA TAHUNAN LANGSUNG SAAT PENGAJUAN
         $user->decrement('sisa_cuti_tahunan', $durasi);
 
-        // --- SUSUN PESAN NOTIFIKASI WA ---
+        $pengganti = User::find($validated['pengganti_id']);
         $sisaSetelahPengajuan = $user->sisa_cuti_tahunan;
-
-        $alasan = $validated['alasan'] ?? $request->input('alasan') ?: '-';
+        $alasan = $validated['alasan'] ?: '-';
         $waktu  = now()->format('d/m/Y H:i:s');
 
         $pesan = "📋 PENGAJUAN CUTI BARU\n"
             . "Nama: {$user->name}\n"
+            . "Site: {$validated['site']}\n"
+            . "Pengganti: " . ($pengganti->name ?? '-') . "\n"
             . "Tanggal: {$validated['tanggal_mulai']} s/d {$validated['tanggal_selesai']}\n"
             . "Durasi: {$durasi} hari\n"
             . "Alasan: {$alasan}\n"
-            . "Status: Menunggu persetujuan\n\n"
+            . "Status: Menunggu persetujuan Pengganti & Admin\n\n"
             . "📊 Informasi Cuti:\n"
             . "- Total cuti bulan ini: {$totalHariSetelahPengajuan} hari\n"
             . "- Sisa cuti tahunan: {$sisaSetelahPengajuan} hari\n\n"
             . "🕒 {$waktu}";
 
-        // Logika Peringatan Berdasarkan Total Hari
         $statusPeringatan = '';
         if ($totalHariSetelahPengajuan > 3) {
-            $pesan .= "\n🚫 PERINGATAN KERAS: Pengajuan ini membuat total cuti bulan ini menjadi {$totalHariSetelahPengajuan} hari! Karyawan telah MELEBIHI batas maksimal (3 hari per bulan).";
+            $pesan .= "\n🚫 PERINGATAN KERAS: Total cuti bulan ini menjadi {$totalHariSetelahPengajuan} hari (melebihi batas 3 hari/bulan).";
             $statusPeringatan = 'danger';
         } elseif ($totalHariSetelahPengajuan == 3) {
-            $pesan .= "\n⚠️ PERINGATAN: Pengajuan ini membuat total cuti bulan ini menjadi 3 hari. Anda telah mencapai batas maksimal bulan ini.";
+            $pesan .= "\n⚠️ PERINGATAN: Total cuti bulan ini tepat 3 hari (mencapai batas maksimal bulan ini).";
             $statusPeringatan = 'warning';
         }
 
-        // Peringatan sisa cuti tahunan
         if ($sisaSetelahPengajuan <= 0) {
             $pesan .= "\n🚫 PERINGATAN: Sisa cuti tahunan Anda sudah HABIS.";
         } elseif ($sisaSetelahPengajuan <= 2) {
             $pesan .= "\n⚠️ PERINGATAN: Sisa cuti tahunan Anda tinggal {$sisaSetelahPengajuan} hari.";
         }
 
-        // 1. Kirim ke Karyawan
+        // 1. Kirim ke Pemohon
         if (!empty($user->no_wa)) {
             SendFonnteNotification::dispatch($user->no_wa, $pesan);
         }
 
-        // 2. Kirim ke Admin
+        // 2. Kirim ke Karyawan Pengganti
+        if ($pengganti && !empty($pengganti->no_wa)) {
+            $pesanPengganti = "🔔 PERMINTAAN MENJADI PENGGANTI CUTI\n"
+                . "Halo {$pengganti->name}, Anda dipilih oleh {$user->name} (Site: {$validated['site']}) sebagai pengganti cuti.\n"
+                . "Tanggal: {$validated['tanggal_mulai']} s/d {$validated['tanggal_selesai']} ({$durasi} hari)\n"
+                . "Alasan: {$alasan}\n\n"
+                . "Silakan login ke aplikasi untuk menyetujui atau menolak.";
+            SendFonnteNotification::dispatch($pengganti->no_wa, $pesanPengganti);
+        }
+
+        // 3. Kirim ke Admin
         $adminWa = Setting::get('fonnte_admin_wa') ?? config('services.fonnte.admin_wa');
         if (!empty($adminWa)) {
             SendFonnteNotification::dispatch($adminWa, $pesan);
         }
 
-        // 3. Kirim ke Grup
+        // 4. Kirim ke Grup
         $groupWa = Setting::get('fonnte_group_wa')
             ?? config('services.fonnte.group_wa')
             ?? Setting::get('fonnte_admin_group_id')
@@ -268,38 +340,103 @@ class CutiController extends Controller
             SendFonnteNotification::dispatch($groupWa, $pesan);
         }
 
-        // Tampilkan peringatan di sistem (SweetAlert)
         if ($statusPeringatan === 'danger') {
             return back()->withErrors(['msg' => "PERINGATAN KERAS: Total cuti Anda bulan ini menjadi {$totalHariSetelahPengajuan} hari. Anda sudah melebihi batas maksimal 3 hari per bulan!"]);
         } elseif ($statusPeringatan === 'warning') {
             return back()->with('warning', "PERINGATAN: Total cuti Anda bulan ini tepat 3 hari. Anda sudah mencapai batas maksimal bulan ini.");
         }
 
-        return back()->with('success', 'Pengajuan cuti berhasil dikirim.');
+        return back()->with('success', 'Pengajuan cuti berhasil dikirim. Menunggu persetujuan pengganti dan admin.');
+    }
+
+    /** Approve oleh Karyawan Pengganti */
+    public function approvePengganti(Cuti $cuti)
+    {
+        if ($cuti->pengganti_id !== auth()->id()) {
+            return back()->withErrors(['msg' => 'Anda bukan pengganti untuk pengajuan cuti ini.']);
+        }
+
+        if ($cuti->status !== 'pending' || $cuti->status_pengganti !== 'pending') {
+            return back()->withErrors(['msg' => 'Pengajuan ini sudah diproses.']);
+        }
+
+        $cuti->update([
+            'status_pengganti'      => 'approved',
+            'approved_pengganti_at' => now(),
+        ]);
+
+        $pemohon = $cuti->user;
+        $pengganti = auth()->user();
+
+        $pesan = "✅ PENGGANTI MENYETUJUI CUTI\n"
+            . "Pemohon: {$pemohon->name}\n"
+            . "Pengganti: {$pengganti->name}\n"
+            . "Site: {$cuti->site}\n"
+            . "Tanggal: {$cuti->tanggal_mulai->format('d/m/Y')} s/d {$cuti->tanggal_selesai->format('d/m/Y')}\n"
+            . "Status: Menunggu persetujuan Admin.";
+
+        if (!empty($pemohon->no_wa)) {
+            SendFonnteNotification::dispatch($pemohon->no_wa, $pesan);
+        }
+
+        $adminWa = Setting::get('fonnte_admin_wa') ?? config('services.fonnte.admin_wa');
+        if (!empty($adminWa)) {
+            SendFonnteNotification::dispatch($adminWa, $pesan);
+        }
+
+        return back()->with('success', 'Anda telah menyetujui menjadi pengganti cuti. Pengajuan diteruskan ke Admin.');
+    }
+
+    /** Reject oleh Karyawan Pengganti */
+    public function rejectPengganti(Cuti $cuti)
+    {
+        if ($cuti->pengganti_id !== auth()->id()) {
+            return back()->withErrors(['msg' => 'Anda bukan pengganti untuk pengajuan cuti ini.']);
+        }
+
+        if ($cuti->status !== 'pending' || $cuti->status_pengganti !== 'pending') {
+            return back()->withErrors(['msg' => 'Pengajuan ini sudah diproses.']);
+        }
+
+        $pemohon = $cuti->user;
+        $pengganti = auth()->user();
+
+        // Kembalikan kuota cuti pemohon
+        $pemohon->increment('sisa_cuti_tahunan', $cuti->jumlah_hari);
+
+        $cuti->update([
+            'status_pengganti' => 'rejected',
+            'status'           => 'rejected',
+        ]);
+
+        $pesan = "❌ PENGGANTI MENOLAK CUTI\n"
+            . "Pemohon: {$pemohon->name}\n"
+            . "Pengganti: {$pengganti->name}\n"
+            . "Tanggal: {$cuti->tanggal_mulai->format('d/m/Y')} s/d {$cuti->tanggal_selesai->format('d/m/Y')}\n"
+            . "Sisa cuti dikembalikan menjadi: {$pemohon->sisa_cuti_tahunan} hari.";
+
+        if (!empty($pemohon->no_wa)) {
+            SendFonnteNotification::dispatch($pemohon->no_wa, $pesan);
+        }
+
+        return back()->with('success', 'Permintaan menjadi pengganti telah ditolak. Sisa cuti pemohon dikembalikan.');
     }
 
     /** Batalkan Cuti (Oleh Karyawan) */
     public function cancel(Cuti $cuti)
     {
-        // Pastikan yang membatalkan adalah pemilik cuti tersebut
         if ($cuti->user_id !== auth()->id()) {
             return back()->withErrors(['msg' => 'Anda tidak berhak membatalkan cuti ini.']);
         }
 
-        // Hanya cuti dengan status pending yang bisa dibatalkan
         if ($cuti->status !== 'pending') {
             return back()->withErrors(['msg' => 'Hanya cuti yang belum disetujui yang dapat dibatalkan.']);
         }
 
         $user = auth()->user();
-
-        // KEMBALIKAN KUOTA (REFUND) KARENA DIBATALKAN
         $user->increment('sisa_cuti_tahunan', $cuti->jumlah_hari);
+        $cuti->update(['status' => 'cancelled']);
 
-        // Ubah status menjadi rejected atau batalkan (kita gunakan rejected agar terhitung tidak aktif)
-        $cuti->update(['status' => 'cancelled']); 
-
-        // --- SUSUN PESAN NOTIFIKASI WA ---
         $pesanCancel = "🚫 Pembatalan Cuti\n"
             . "Nama: {$user->name}\n"
             . "Tanggal: {$cuti->tanggal_mulai->format('d/m/Y')} s/d {$cuti->tanggal_selesai->format('d/m/Y')}\n"
@@ -307,18 +444,15 @@ class CutiController extends Controller
             . "Status: Dibatalkan oleh Karyawan\n"
             . "Sisa cuti dikembalikan menjadi: {$user->sisa_cuti_tahunan} hari";
 
-        // 1. Ke Karyawan
         if (!empty($user->no_wa)) {
             SendFonnteNotification::dispatch($user->no_wa, $pesanCancel);
         }
 
-        // 2. Ke Admin
         $adminWa = Setting::get('fonnte_admin_wa') ?? config('services.fonnte.admin_wa');
         if (!empty($adminWa)) {
             SendFonnteNotification::dispatch($adminWa, $pesanCancel);
         }
 
-        // 3. Ke Grup
         $groupWa = Setting::get('fonnte_group_wa')
             ?? config('services.fonnte.group_wa')
             ?? Setting::get('fonnte_admin_group_id')
@@ -330,21 +464,25 @@ class CutiController extends Controller
         return back()->with('success', 'Pengajuan cuti berhasil dibatalkan. Sisa cuti Anda telah dikembalikan.');
     }
 
-    /** Approve Cuti */
+    /** Approve Cuti (Oleh Admin) */
     public function approve(Cuti $cuti)
     {
         if ($cuti->status !== 'pending') {
             return back()->withErrors(['msg' => 'Cuti ini sudah diproses.']);
         }
 
-        // HANYA UBAH STATUS (Kuota sudah dipotong saat pengajuan)
+        // Jika ada pengganti, pastikan pengganti sudah menyetujui lebih dulu
+        if ($cuti->pengganti_id && $cuti->status_pengganti !== 'approved') {
+            return back()->withErrors(['msg' => 'Pengajuan belum bisa disetujui karena masih menunggu persetujuan karyawan pengganti.']);
+        }
+
         $cuti->update(['status' => 'approved']);
-        
         $user = $cuti->user;
 
-        // --- SUSUN PESAN NOTIFIKASI WA ---
         $pesanApprove = "✅ CUTI DI SETUJUI\n"
             . "Nama: {$user->name}\n"
+            . "Site: " . ($cuti->site ?? '-') . "\n"
+            . "Pengganti: " . ($cuti->pengganti->name ?? '-') . "\n"
             . "Tanggal: {$cuti->tanggal_mulai->format('d/m/Y')} s/d {$cuti->tanggal_selesai->format('d/m/Y')}\n"
             . "Durasi: {$cuti->jumlah_hari} hari\n"
             . "Sisa cuti tersisa: {$user->sisa_cuti_tahunan} hari";
@@ -355,18 +493,15 @@ class CutiController extends Controller
             $pesanApprove .= "\n\n⚠️ PERINGATAN: Sisa cuti {$user->name} tinggal {$user->sisa_cuti_tahunan} hari.";
         }
 
-        // 1. Ke Karyawan
         if (!empty($user->no_wa)) {
             SendFonnteNotification::dispatch($user->no_wa, $pesanApprove);
         }
 
-        // 2. Ke Admin
         $adminWa = Setting::get('fonnte_admin_wa') ?? config('services.fonnte.admin_wa');
         if (!empty($adminWa)) {
             SendFonnteNotification::dispatch($adminWa, $pesanApprove);
         }
 
-        // 3. Ke Grup
         $groupWa = Setting::get('fonnte_group_wa')
             ?? config('services.fonnte.group_wa')
             ?? Setting::get('fonnte_admin_group_id')
@@ -378,7 +513,7 @@ class CutiController extends Controller
         return back()->with('success', 'Cuti disetujui.');
     }
 
-    /** Reject Cuti */
+    /** Reject Cuti (Oleh Admin) */
     public function reject(Cuti $cuti)
     {
         if ($cuti->status !== 'pending') {
@@ -386,32 +521,24 @@ class CutiController extends Controller
         }
 
         $user = $cuti->user;
-
-        // KEMBALIKAN KUOTA (REFUND) KARENA DITOLAK
         $user->increment('sisa_cuti_tahunan', $cuti->jumlah_hari);
-
-        // Ubah status
         $cuti->update(['status' => 'rejected']);
 
-        // --- SUSUN PESAN NOTIFIKASI WA ---
         $pesanReject = "❌ PENGAJUAN CUTI DI TOLAK\n"
             . "Nama: {$user->name}\n"
             . "Tanggal: {$cuti->tanggal_mulai->format('d/m/Y')} s/d {$cuti->tanggal_selesai->format('d/m/Y')}\n"
             . "Durasi: {$cuti->jumlah_hari} hari\n"
             . "Sisa cuti Anda dikembalikan menjadi: {$user->sisa_cuti_tahunan} hari";
 
-        // 1. Ke Karyawan
         if (!empty($user->no_wa)) {
             SendFonnteNotification::dispatch($user->no_wa, $pesanReject);
         }
 
-        // 2. Ke Admin
         $adminWa = Setting::get('fonnte_admin_wa') ?? config('services.fonnte.admin_wa');
         if (!empty($adminWa)) {
             SendFonnteNotification::dispatch($adminWa, $pesanReject);
         }
 
-        // 3. Ke Grup
         $groupWa = Setting::get('fonnte_group_wa')
             ?? config('services.fonnte.group_wa')
             ?? Setting::get('fonnte_admin_group_id')

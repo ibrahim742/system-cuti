@@ -43,6 +43,7 @@ class User extends Authenticatable
         'foto_profile',
         'password',
         'role',
+        'site',
         'jatah_cuti_tahunan',
         'sisa_cuti_tahunan',
         'login_attempts',

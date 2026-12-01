@@ -98,12 +98,12 @@
     <div id="mainWrapper" class="lg:pl-64 flex-1 flex flex-col min-h-screen transition-all duration-300 ease-in-out">
         <header class="bg-white border-b border-slate-200 h-16 flex items-center justify-between px-4 lg:px-8 sticky top-0 z-30">
             <div class="flex items-center gap-3">
-                {{-- Tombol Hamburger (Hanya di HP) --}}
+                {{-- Tombol Hamburger --}}
                 <button onclick="toggleSidebar()" title="Sembunyikan / Tampilkan Sidebar"
                     class="p-2 -ml-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none transition">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
-                </svg>
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+                    </svg>
                 </button>
                 <div>
                     <h1 class="text-base sm:text-lg font-semibold text-slate-800">Dashboard Karyawan</h1>
@@ -171,6 +171,51 @@
                 </div>
             </div>
 
+            {{-- PERMINTAAN MENJADI PENGGANTI CUTI --}}
+            @if(isset($permintaanPengganti) && $permintaanPengganti->count() > 0)
+            <div class="bg-amber-50/70 rounded-xl border border-amber-200 shadow-sm overflow-hidden">
+                <div class="px-6 py-4 border-b border-amber-200 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-semibold text-amber-900">Permintaan Menjadi Pengganti Cuti</h2>
+                        <p class="text-xs text-amber-700 mt-0.5">Rekan satu site memilih Anda sebagai pengganti cuti</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-200 text-amber-900">
+                        {{ $permintaanPengganti->count() }} Menunggu
+                    </span>
+                </div>
+                <div class="divide-y divide-amber-200/70">
+                    @foreach($permintaanPengganti as $p)
+                        <div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white/80">
+                            <div>
+                                <p class="text-sm font-semibold text-slate-800">
+                                    {{ $p->user->name }}
+                                    <span class="text-xs font-normal text-slate-500">({{ $p->site }})</span>
+                                </p>
+                                <p class="text-xs text-slate-600 mt-0.5">
+                                    {{ $p->tanggal_mulai->format('d M Y') }} — {{ $p->tanggal_selesai->format('d M Y') }} ({{ $p->jumlah_hari }} hari)
+                                    @if($p->alasan) • Alasan: {{ $p->alasan }} @endif
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <form action="{{ route('cuti.approve-pengganti', $p) }}" method="POST">
+                                    @csrf
+                                    <button type="submit" class="px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition">
+                                        Setujui
+                                    </button>
+                                </form>
+                                <form action="{{ route('cuti.reject-pengganti', $p) }}" method="POST" onsubmit="return confirm('Tolak permintaan menjadi pengganti cuti ini?')">
+                                    @csrf
+                                    <button type="submit" class="px-3 py-1.5 text-xs font-medium text-white bg-red-500 hover:bg-red-600 rounded-lg transition">
+                                        Tolak
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            @endif
+
             {{-- Riwayat --}}
             <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
                 <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -216,6 +261,9 @@
                                 <tr class="hover:bg-slate-50 transition">
                                     <td class="px-4 sm:px-6 py-4 text-slate-700 whitespace-nowrap">
                                         {{ $c->tanggal_mulai->format('d M Y') }} — {{ $c->tanggal_selesai->format('d M Y') }}
+                                        @if($c->pengganti)
+                                            <div class="text-[11px] text-slate-400 mt-0.5">Pengganti: {{ $c->pengganti->name }}</div>
+                                        @endif
                                     </td>
 
                                     <td class="px-4 sm:px-6 py-4 text-slate-700 whitespace-nowrap">
@@ -232,9 +280,15 @@
                                                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Disetujui
                                             </span>
                                         @elseif($c->status === 'pending')
-                                            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Menunggu
-                                            </span>
+                                            @if($c->pengganti_id && $c->status_pengganti === 'pending')
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-700">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Menunggu Pengganti
+                                                </span>
+                                            @else
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-700">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Menunggu Admin
+                                                </span>
+                                            @endif
                                         @elseif($c->status === 'cancelled')
                                             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
                                                 <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Dibatalkan
@@ -285,7 +339,7 @@
         </main>
     </div>
 
-    {{-- MODAL: Ajukan Cuti --}}
+    {{-- MODAL: Ajukan Cuti (Bertahap) --}}
     <div id="cutiModal" class="fixed inset-0 z-[999] hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
         <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
             <div class="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
@@ -302,22 +356,54 @@
 
             <form action="{{ route('cuti.store') }}" method="POST" class="p-6 space-y-4" id="cutiForm">
                 @csrf
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Tanggal Mulai</label>
+
+                {{-- 1. Pilih Site --}}
+                <div id="stepSite">
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">1. Pilih Site</label>
+                    <select name="site" id="siteSelect" required onchange="onSiteChange(this.value)"
+                            class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                        <option value="">-- Pilih Site --</option>
+                        @foreach($sites as $s)
+                            <option value="{{ $s }}">{{ $s }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                {{-- 2. Pilih Karyawan Pengganti --}}
+                <div id="stepPengganti" class="hidden">
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">2. Pilih Karyawan Pengganti</label>
+                    <select name="pengganti_id" id="penggantiSelect" required onchange="onPenggantiChange(this.value)"
+                            class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
+                        <option value="">-- Pilih Karyawan Pengganti --</option>
+                    </select>
+                </div>
+
+                {{-- 3. Pilih Awal Tanggal Cuti --}}
+                <div id="stepMulai" class="hidden">
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">3. Tanggal Mulai Cuti</label>
                     <input type="date" name="tanggal_mulai" id="tanggal_mulai" required
+                           min="{{ now()->toDateString() }}"
+                           onchange="onMulaiChange(this.value)"
                            class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
                 </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Tanggal Selesai</label>
+
+                {{-- 4. Pilih Akhir Tanggal Cuti --}}
+                <div id="stepSelesai" class="hidden">
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">4. Tanggal Selesai Cuti</label>
                     <input type="date" name="tanggal_selesai" id="tanggal_selesai" required
+                           onchange="onSelesaiChange(this.value)"
                            class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
                 </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1.5">Alasan <span class="text-slate-400 font-normal">(opsional)</span></label>
-                    <input type="text" name="alasan" placeholder="Misal: keperluan keluarga"
+
+                {{-- 5. Keterangan --}}
+                <div id="stepKeterangan" class="hidden">
+                    <label class="block text-sm font-medium text-slate-700 mb-1.5">5. Keterangan <span class="text-slate-400 font-normal">(opsional)</span></label>
+                    <input type="text" name="alasan" id="alasanInput" placeholder="Misal: keperluan keluarga"
                            class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition">
                 </div>
-                <div class="flex justify-end gap-3 pt-2">
+
+                {{-- Tombol Aksi (Muncul setelah langkah 1-4 terisi) --}}
+                <div id="stepActions" class="hidden flex justify-end gap-3 pt-2 border-t border-slate-100">
                     <button type="button" onclick="closeCutiModal()"
                             class="px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
                         Batal
@@ -327,7 +413,7 @@
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
                         </svg>
-                        Kirim Pengajuan
+                        Lanjutkan
                     </button>
                 </div>
             </form>
@@ -485,7 +571,7 @@
         });
     </script>
 
-    {{-- Script Modal & Sidebar Toggle --}}
+    {{-- Script Modal, Alur Bertahap & Sidebar Toggle --}}
     <script>
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
@@ -538,7 +624,96 @@
             }
         });
 
+        function resetCutiFlow() {
+            document.getElementById('cutiForm')?.reset();
+            const select = document.getElementById('penggantiSelect');
+            if (select) {
+                select.innerHTML = '<option value="">-- Pilih Karyawan Pengganti --</option>';
+            }
+            ['stepPengganti', 'stepMulai', 'stepSelesai', 'stepKeterangan', 'stepActions'].forEach(id => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+        }
+
+        async function onSiteChange(site) {
+            const stepPengganti = document.getElementById('stepPengganti');
+            const select = document.getElementById('penggantiSelect');
+
+            ['stepMulai', 'stepSelesai', 'stepKeterangan', 'stepActions'].forEach(id => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+            document.getElementById('tanggal_mulai').value = '';
+            document.getElementById('tanggal_selesai').value = '';
+
+            if (!site) {
+                stepPengganti.classList.add('hidden');
+                return;
+            }
+
+            stepPengganti.classList.remove('hidden');
+            select.innerHTML = '<option value="">Memuat daftar karyawan...</option>';
+
+            try {
+                const res = await fetch(`{{ route('cuti.karyawan-by-site') }}?site=${encodeURIComponent(site)}`);
+                const data = await res.json();
+
+                if (!data.length) {
+                    select.innerHTML = '<option value="">Tidak ada karyawan lain di site ini</option>';
+                    return;
+                }
+
+                select.innerHTML = '<option value="">-- Pilih Karyawan Pengganti --</option>' +
+                    data.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+            } catch (e) {
+                select.innerHTML = '<option value="">Gagal memuat data karyawan</option>';
+            }
+        }
+
+        function onPenggantiChange(val) {
+            const stepMulai = document.getElementById('stepMulai');
+            if (val) {
+                stepMulai.classList.remove('hidden');
+            } else {
+                ['stepMulai', 'stepSelesai', 'stepKeterangan', 'stepActions'].forEach(id => {
+                    document.getElementById(id)?.classList.add('hidden');
+                });
+            }
+        }
+
+        function onMulaiChange(val) {
+            const stepSelesai = document.getElementById('stepSelesai');
+            const selesaiInput = document.getElementById('tanggal_selesai');
+
+            if (val) {
+                selesaiInput.min = val;
+                if (selesaiInput.value && selesaiInput.value < val) {
+                    selesaiInput.value = '';
+                    document.getElementById('stepKeterangan').classList.add('hidden');
+                    document.getElementById('stepActions').classList.add('hidden');
+                }
+                stepSelesai.classList.remove('hidden');
+            } else {
+                ['stepSelesai', 'stepKeterangan', 'stepActions'].forEach(id => {
+                    document.getElementById(id)?.classList.add('hidden');
+                });
+            }
+        }
+
+        function onSelesaiChange(val) {
+            const stepKeterangan = document.getElementById('stepKeterangan');
+            const stepActions = document.getElementById('stepActions');
+
+            if (val) {
+                stepKeterangan.classList.remove('hidden');
+                stepActions.classList.remove('hidden');
+            } else {
+                stepKeterangan.classList.add('hidden');
+                stepActions.classList.add('hidden');
+            }
+        }
+
         function openCutiModal() {
+            resetCutiFlow();
             const modal = document.getElementById('cutiModal');
             if (modal) {
                 modal.classList.remove('hidden');

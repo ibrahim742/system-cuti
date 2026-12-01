@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -15,19 +16,31 @@ class UserController extends Controller
     {
         $users = User::orderBy('role')->orderBy('name')->paginate(10);
 
-        // Ambil user yang akan diedit jika ada ?edit=ID (opsional, untuk fallback)
+        // Daftar site yang sudah ada (untuk datalist/pilihan cepat)
+        $sites = User::whereNotNull('site')
+            ->where('site', '!=', '')
+            ->distinct()
+            ->orderBy('site')
+            ->pluck('site');
+
         $editUser = null;
         if ($request->filled('edit')) {
             $editUser = User::find($request->edit);
         }
 
-        return view('super-admin.users.index', compact('users', 'editUser'));
+        return view('super-admin.users.index', compact('users', 'editUser', 'sites'));
     }
 
     /** Form tambah akun (halaman terpisah) */
     public function create()
     {
-        return view('super-admin.users.create');
+        $sites = User::whereNotNull('site')
+            ->where('site', '!=', '')
+            ->distinct()
+            ->orderBy('site')
+            ->pluck('site');
+
+        return view('super-admin.users.create', compact('sites'));
     }
 
     /** Simpan akun baru */
@@ -39,11 +52,13 @@ class UserController extends Controller
             'no_wa' => 'nullable|string|max:20',
             'password' => 'required|string|min:6',
             'role' => 'required|in:karyawan,admin,super_admin',
+            'site' => 'nullable|string|max:100',
             'jatah_cuti_tahunan' => 'required|integer|min:0',
             'sisa_cuti_tahunan' => 'required|integer|min:0',
         ]);
 
         $validated['password'] = Hash::make($validated['password']);
+        $validated['site'] = isset($validated['site']) ? trim($validated['site']) ?: null : null;
 
         User::create($validated);
 
@@ -51,10 +66,16 @@ class UserController extends Controller
             ->with('success', 'Akun berhasil ditambahkan.');
     }
 
-    /** (Fallback) Form edit halaman terpisah — tidak dipakai jika modal aktif */
+    /** (Fallback) Form edit halaman terpisah */
     public function edit(User $user)
     {
-        return view('super-admin.users.edit', compact('user'));
+        $sites = User::whereNotNull('site')
+            ->where('site', '!=', '')
+            ->distinct()
+            ->orderBy('site')
+            ->pluck('site');
+
+        return view('super-admin.users.edit', compact('user', 'sites'));
     }
 
     /** Update akun (dipakai oleh modal edit) */
@@ -66,6 +87,7 @@ class UserController extends Controller
             'no_wa' => 'nullable|string|max:20',
             'password' => 'nullable|string|min:6',
             'role' => 'required|in:karyawan,admin,super_admin',
+            'site' => 'nullable|string|max:100',
             'jatah_cuti_tahunan' => 'required|integer|min:0',
             'sisa_cuti_tahunan' => 'required|integer|min:0',
         ]);
@@ -75,6 +97,8 @@ class UserController extends Controller
         } else {
             unset($validated['password']);
         }
+
+        $validated['site'] = isset($validated['site']) ? trim($validated['site']) ?: null : null;
 
         $user->update($validated);
 
@@ -110,12 +134,12 @@ class UserController extends Controller
     }
 
     public function resetCutiMassal()
-{
-    \App\Models\User::where('role', 'karyawan')->update([
-        'sisa_cuti_tahunan' => \Illuminate\Support\Facades\DB::raw('jatah_cuti_tahunan'),
-        'tahun_cuti_terakhir' => now()->year,
-    ]);
+    {
+        User::where('role', 'karyawan')->update([
+            'sisa_cuti_tahunan' => DB::raw('jatah_cuti_tahunan'),
+            'tahun_cuti_terakhir' => now()->year,
+        ]);
 
-    return back()->with('success', 'Sisa cuti seluruh karyawan berhasil di-reset ke jatah awal tahun ini.');
-}
+        return back()->with('success', 'Sisa cuti seluruh karyawan berhasil di-reset ke jatah awal tahun ini.');
+    }
 }

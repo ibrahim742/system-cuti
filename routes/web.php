@@ -36,13 +36,11 @@ Route::post('/login', function (Request $request) {
 
     $user = User::where('email', $request->email)->first();
 
-    // Cek jika akun dikunci
     if ($user && $user->is_locked) {
         return back()->withErrors(['email' => 'Akun Anda telah dikunci karena salah password 5 kali. Silakan hubungi Super Admin untuk membuka kunci.']);
     }
 
     if (Auth::attempt($credentials)) {
-        // Jika berhasil login, reset hitungan salah password
         if ($user) {
             $user->update(['login_attempts' => 0]);
         }
@@ -53,7 +51,6 @@ Route::post('/login', function (Request $request) {
         );
     }
 
-    // Jika GAGAL login
     if ($user) {
         $user->increment('login_attempts');
         $sisaPercobaan = 5 - $user->login_attempts;
@@ -88,6 +85,9 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('role:karyawan')->group(function () {
         Route::get('/dashboard', [CutiController::class, 'dashboardKaryawan'])->name('karyawan.dashboard');
         Route::post('/cuti/ajukan', [CutiController::class, 'store'])->name('cuti.store');
+        Route::get('/api/karyawan-by-site', [CutiController::class, 'karyawanBySite'])->name('cuti.karyawan-by-site');
+        Route::post('/cuti/{cuti}/approve-pengganti', [CutiController::class, 'approvePengganti'])->name('cuti.approve-pengganti');
+        Route::post('/cuti/{cuti}/reject-pengganti', [CutiController::class, 'rejectPengganti'])->name('cuti.reject-pengganti');
     });
 
     // --- Rute Admin & Super Admin ---
@@ -132,8 +132,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/super-admin/arsip', [CutiController::class, 'arsipKaryawan'])->name('super-admin.arsip.index');
 
     Route::get('/buat-storage-link', function () {
-    \Illuminate\Support\Facades\Artisan::call('storage:link');
-    return 'Storage link berhasil dibuat!';
+        \Illuminate\Support\Facades\Artisan::call('storage:link');
+        return 'Storage link berhasil dibuat!';
     });
 
 });
