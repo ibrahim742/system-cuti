@@ -384,6 +384,15 @@ class CutiController extends Controller
             SendFonnteNotification::dispatch($adminWa, $pesan);
         }
 
+        // Kirim ke Grup WA
+        $groupWa = Setting::get('fonnte_group_wa')
+            ?? config('services.fonnte.group_wa')
+            ?? Setting::get('fonnte_admin_group_id')
+            ?? config('services.fonnte.admin_group_id');
+        if (!empty($groupWa)) {
+            SendFonnteNotification::dispatch($groupWa, $pesan);
+        }
+
         return back()->with('success', 'Anda telah menyetujui menjadi pengganti cuti. Pengajuan diteruskan ke Admin.');
     }
 
@@ -543,22 +552,8 @@ class CutiController extends Controller
             ?? config('services.fonnte.group_wa')
             ?? Setting::get('fonnte_admin_group_id')
             ?? config('services.fonnte.admin_group_id');
-        if (!empty($pemohon->no_wa)) {
-         SendFonnteNotification::dispatch($pemohon->no_wa, $pesan);
-        }
-
-        $adminWa = Setting::get('fonnte_admin_wa') ?? config('services.fonnte.admin_wa');
-        if (!empty($adminWa)) {
-            SendFonnteNotification::dispatch($adminWa, $pesan);
-        }
-
-        // Kirim ke Grup WA
-        $groupWa = Setting::get('fonnte_group_wa')
-            ?? config('services.fonnte.group_wa')
-            ?? Setting::get('fonnte_admin_group_id')
-            ?? config('services.fonnte.admin_group_id');
         if (!empty($groupWa)) {
-            SendFonnteNotification::dispatch($groupWa, $pesan);
+            SendFonnteNotification::dispatch($groupWa, $pesanReject);
         }
 
         return back()->with('success', 'Cuti ditolak. Sisa cuti karyawan telah dikembalikan.');
